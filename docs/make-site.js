@@ -23,9 +23,13 @@ const inline = text => escape(text)
   .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
 const idOf = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const block = text => {
+const block = (text, before) => {
   const lines = text.split('\n');
   if (/^### /.test(text)) return '<p class="eyebrow rv">' + escape(text.slice(4)) + '</p>';
+  // Fixes stay plain text, one under the other, instead of the cards new features get.
+  if (before === '### Fixed' && lines.every(line => line.startsWith('- '))) {
+    return lines.map(line => '<p class="note fix rv">' + inline(line.slice(2)) + '</p>').join('');
+  }
   if (lines.every(line => line.startsWith('- '))) {
     return '<ul class="more">' + lines.map(line => '<li class="rv">' + inline(line.slice(2)) + '</li>').join('') + '</ul>';
   }
@@ -47,6 +51,7 @@ const extraCss = `
   .band .small { margin-top:8px; }
   .band .eyebrow { margin-top:36px; }
   .band .eyebrow + .more { margin-top:8px; }
+  .band .fix + .fix { margin-top:10px; }
   .note code, .more code { font:14px Consolas,monospace; color:var(--fg); }
   .note a, .more a, .sheet a { text-underline-offset:3px; text-decoration-color:var(--faint); }
   .note a:hover, .more a:hover, .sheet a:hover { text-decoration-color:var(--fg); }
@@ -86,7 +91,7 @@ const page = ({ file, title, description, heading, tagline, lead, small, section
     </section>
 ${sections.map(s => `    <section class="band" id="${s.id}">
       <h2 class="rv sweep">${escape(s.title)}</h2>
-      ${s.blocks.map(block).join('\n      ')}
+      ${s.blocks.map((b, i) => block(b, s.blocks[i - 1])).join('\n      ')}
     </section>`).join('\n')}
   </div>
 </main>`;
@@ -118,7 +123,8 @@ ${sections.map(s => `    <section class="band" id="${s.id}">
   const [intro, ...parts] = read('CHANGELOG.md').split(/\n(?=## )/);
   const lead = intro.split(/\n{2,}/).filter(b => !/^# /.test(b)).join(' ');
   const versions = parts.map(part => {
-    const [h, ...blocks] = part.split(/\n{2,}/);
+    // Trimmed, or the last list of a version ends in an empty line and shows as one paragraph.
+    const [h, ...blocks] = part.trim().split(/\n{2,}/);
     const version = h.replace(/^## /, '');
     return { title: 'Meloir ' + version, short: version, id: 'v' + idOf(version), blocks };
   }).filter(v => !v.blocks.some(b => /^\*Not released yet\*$/.test(b)));
