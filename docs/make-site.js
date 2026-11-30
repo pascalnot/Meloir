@@ -26,9 +26,9 @@ const idOf = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|
 const block = (text, before) => {
   const lines = text.split('\n');
   if (/^### /.test(text)) return '<p class="eyebrow rv">' + escape(text.slice(4)) + '</p>';
-  // Fixes stay plain text, one under the other, instead of the cards new features get.
+  // Fixes stay plain text with their dash, one under the other, instead of the cards new features get.
   if (before === '### Fixed' && lines.every(line => line.startsWith('- '))) {
-    return lines.map(line => '<p class="note fix rv">' + inline(line.slice(2)) + '</p>').join('');
+    return lines.map(line => '<p class="note fix rv">' + inline(line) + '</p>').join('');
   }
   if (lines.every(line => line.startsWith('- '))) {
     return '<ul class="more">' + lines.map(line => '<li class="rv">' + inline(line.slice(2)) + '</li>').join('') + '</ul>';
