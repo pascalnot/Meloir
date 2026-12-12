@@ -2,6 +2,18 @@
 
 What changed in each version of Meloir, newest first.
 
+## 1.6.0
+
+*12 December 2026*
+
+### Changed
+
+- The cover backdrop now also shows behind the full cover view and the queue, instead of plain black.
+
+### Fixed
+
+- Meloir works again with Spotify 1.3.13. Since that update, it often opened plain Spotify without Meloir's screens, about every other start. Meloir now waits until Spotify is ready before loading its screens, and checks that they loaded.
+
 ## 1.5.1
 
 *25 November 2026*

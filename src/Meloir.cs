@@ -20,7 +20,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Meloir")]
 [assembly: AssemblyProduct("Meloir")]
-[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 
 // One DevTools connection to the page.
 class Cdp
@@ -491,7 +491,7 @@ static class Startup
 // and only if the download matches the checksum GitHub gives for it.
 static class Updater
 {
-    public const string Release = "v1.5.1";
+    public const string Release = "v1.6.0";
     const string Feed = "https://api.github.com/repos/pascalnot/Meloir/releases/latest";
     const string Downloads = "https://github.com/pascalnot/Meloir/releases/download/";
     const string AssetName = "MeloirSetup.exe", DigestPrefix = "sha256:";
@@ -933,12 +933,21 @@ static class Program
         script["source"] = Source();
         Dictionary<string, object> binding = new Dictionary<string, object>();
         binding["name"] = "meloirHost";
-        cdp.Send("Page.enable");
-        cdp.Send("Runtime.enable");
-        cdp.Send("Runtime.addBinding", binding);
-        cdp.Send("Page.setBypassCSP", enabled);
-        cdp.Send("Page.addScriptToEvaluateOnNewDocument", script);
+        // Spotify can run the reload before the commands ahead of it while its first page is still
+        // loading, and a page that starts before the script is in place never runs it. So the reload
+        // waits for their answers, and the page is checked afterwards.
+        Task.WaitAll(new Task[]
+        {
+            cdp.Send("Page.enable"),
+            cdp.Send("Runtime.enable"),
+            cdp.Send("Runtime.addBinding", binding),
+            cdp.Send("Page.setBypassCSP", enabled),
+            cdp.Send("Page.addScriptToEvaluateOnNewDocument", script),
+        }, 30000);
         cdp.Send("Page.reload");
+        Thread check = new Thread(() => { try { EnsureInjected(cdp); } catch (Exception) { } });
+        check.IsBackground = true;
+        check.Start();
         if (Array.IndexOf(args, "--tray") >= 0) Tray.HideWhenShown();
 
         string probe = Option(args, "--probe");
@@ -951,6 +960,28 @@ static class Program
         pump.Join();
         Tray.Stop();
         return 0;
+    }
+
+    // Reloads the page again when it finished loading without Meloir's script, at most twice.
+    static void EnsureInjected(Cdp cdp)
+    {
+        Dictionary<string, object> call = new Dictionary<string, object>();
+        call["expression"] = "document.readyState === 'complete' ? String(window.meloirNative === true) : 'loading'";
+        call["returnByValue"] = true;
+        for (int reloads = 0; reloads < 2; reloads++)
+        {
+            string state = "loading";
+            for (int i = 0; i < 40 && state == "loading"; i++)
+            {
+                Thread.Sleep(i == 0 ? 3000 : 500);
+                Task<string> answer = cdp.Send("Runtime.evaluate", call);
+                if (!answer.Wait(5000)) continue;
+                string result = answer.Result;
+                state = result.Contains("\"value\":\"true\"") ? "true" : result.Contains("\"value\":\"false\"") ? "false" : "loading";
+            }
+            if (state != "false") return;
+            cdp.Send("Page.reload");
+        }
     }
 
     // For tests: evaluates a script after load and writes the result. Spotify stays open.

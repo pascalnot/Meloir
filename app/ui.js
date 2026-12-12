@@ -124,6 +124,11 @@
     #app.light .backdrop i { filter: blur(80px) saturate(1.3) brightness(1.25); }
     .backdrop i.on { opacity: 1; }
     #app.backdrop-on footer::before { display: none; }
+    /* The cover view and the queue cover the app, so each carries its own copy, lined up with the one behind. */
+    #full .backdrop { inset: -36px 0 -64px 0; }
+    #queue .backdrop { inset: -36px 0 -66px auto; width: 100vw; }
+    #queue { overflow: hidden; }
+    #queue > :not(.backdrop), #full > :not(.backdrop, .cursor) { position: relative; z-index: 1; }
     .cursor { position: absolute; left: 0; top: 0; width: 460px; height: 460px; margin: -230px 0 0 -230px; border-radius: 50%; z-index: 0; pointer-events: none;
       background: radial-gradient(circle, rgba(var(--glow), .075), rgba(var(--glow), .02) 40%, transparent 68%); opacity: 0; transition: opacity .4s; will-change: transform; }
     .cursor.on { opacity: 1; }
@@ -2343,8 +2348,11 @@
     };
 
     const cursorGlow = h('div', { className: 'cursor' });
-    const backdropLayers = [h('i'), h('i')];
-    const backdrop = h('div', { className: 'backdrop' }, backdropLayers);
+    // One backdrop behind the app, and a copy inside each panel that covers it.
+    const backdropSets = [0, 1, 2].map(() => [h('i'), h('i')]);
+    const [backdrop, fullBackdrop, queueBackdrop] = backdropSets.map(layers => h('div', { className: 'backdrop' }, layers));
+    full.prepend(fullBackdrop);
+    queuePanel.prepend(queueBackdrop);
     let backdropShown = '', backdropFront = 0;
     const showBackdrop = url => {
       if (!url || url === backdropShown) return;
@@ -2354,8 +2362,10 @@
       image.onload = () => {
         if (url !== backdropShown) return;
         backdropFront = 1 - backdropFront;
-        backdropLayers[backdropFront].style.backgroundImage = 'url("' + url + '")';
-        backdropLayers.forEach((layer, i) => layer.classList.toggle('on', i === backdropFront));
+        backdropSets.forEach(layers => {
+          layers[backdropFront].style.backgroundImage = 'url("' + url + '")';
+          layers.forEach((layer, i) => layer.classList.toggle('on', i === backdropFront));
+        });
       };
       image.src = url;
     };
