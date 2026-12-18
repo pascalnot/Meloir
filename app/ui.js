@@ -13,7 +13,8 @@
   const GLOW_TIGHT_GROW = 2, GLOW_WIDE_GROW = 14, GLOW_TIGHT_SOFT_PX = 12, GLOW_WIDE_SOFT_PX = 90;
   const LYRICS_HOLD_LINES = 2, BACKDROP_MAX_OPACITY = 0.6, ROW_LEAVE_MS = 280, MUTE_FADE_MS = 140, UNMUTE_FADE_MS = 350, HIDDEN_BUTTONS_HEIGHT = 1, FULLSCREEN_SETTLE_MS = 350, NAV_MARK_PX = 16, TOAST_MS = 2600, DRAG_START_PX = 5, DRAG_EDGE_PX = 36, DRAG_SCROLL_PX = 8, DRAG_CLICK_MS = 100, QUEUE_SETTLE_MS = 900, GENRE_FOCUS_MS = 60;
   const PLAY_COUNTS_MS = 30000, SAVE_LISTENING_MS = 60000, MAX_STATS_SONGS = 400, STATS_TOP = 10, STATS_COUNT_MS = 900, STATS_KEEP_DAYS = 400, NEWS_DELAY_MS = 1600;
-  const STATS_RANGES = [['week', '7 days', 7], ['month', '30 days', 30], ['all', 'All time', 0]];
+  const YEAR_TOP = 5, YEAR_KEEP_SONGS = 25;
+  const STATS_RANGES = [['week', 'This week'], ['month', 'This month'], ['all', 'All time']];
   const SHORTCUTS = [['Space', 'Play or pause'], ['F', 'Focus mode'], ['L', 'Lyrics in focus mode'], ['Q', 'Queue'], ['Ctrl+K', 'Search'],
     ['Ctrl+F', 'Filter songs'], ['Alt+Left', 'Back'], ['Alt+Right', 'Forward'], ['Esc', 'Close'], ['?', 'This list'], ['Ctrl+Shift+U', 'Spotify\'s own interface']];
   const PAGES_KEPT = 50, FILTERED_LIST_URI = 'spotify:internal:meloir', MELOIR_LINK = 'https://github.com/pascalnot/Meloir', DISCORD_MAX_TEXT = 128, DISCORD_SEEK_MS = 3000, SETTINGS_JUMP_MS = 900, SETTINGS_TOP_PX = 12, SETTINGS_ROW_PX = 26, SETTINGS_GLIDE_MS = 70;
@@ -23,6 +24,16 @@
   const COVER_MOVE_MS = 520, COVER_WAIT_MS = 170, LYRICS_FADE_OUT_MS = 170, LYRICS_WAIT_MS = 230, LYRICS_FADE_IN_MS = 380;
   const LYRICS_LEAVE_MS = 180, LYRICS_ARRIVE_MS = 420, LYRICS_SETTLE_MS = 350;
   const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  // How the line being sung lights up in focus mode. Backing vocals keep the sweep in every one.
+  const LYRIC_EFFECTS = [
+    ['sweep', 'Sweep', 'The light runs through each word as it is sung.'],
+    ['glow', 'Glow', 'Like Sweep, and sung words shine.'],
+    ['float', 'Float', 'Like Sweep, and words lift a little as they are sung.'],
+    ['pop', 'Pop', 'Each word jumps up as it is sung.'],
+    ['blur', 'Blur', 'Only the line being sung is sharp, and it sharpens word by word.'],
+    ['reveal', 'Reveal', 'Words appear from below as they are sung.'],
+    ['line', 'Whole line', 'The whole line lights at once, without word timing.'],
+  ];
 
   const host = message => { if (window.meloirHost) window.meloirHost(message); };
 
@@ -214,9 +225,15 @@
     .newlist { width: 220px; padding: 7px 12px; background: none; border: 0; color: var(--fg); font: 13px "Segoe UI", system-ui, sans-serif; outline: none; user-select: text; }
     .newlist::placeholder { color: var(--faint); }
 
-    .nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; max-width: 760px; margin-top: 26px; }
+    .nums { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 20px; max-width: 760px; margin-top: 26px; }
     .num b { display: block; font: 600 38px/1.1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-    .num span { color: var(--mute); font-size: 13px; }
+    .num > span { color: var(--mute); font-size: 13px; }
+    /* Only the unseen final number takes up room. The counting one is laid over it and never moves the page. */
+    /* A number stays on one line, and its column is never narrower than the widest text it will show,
+       so "2 days 21 h" can't break onto a second line in the four columns of a year. */
+    .num b { position: relative; white-space: nowrap; }
+    .num b > span:not(.final) { position: absolute; left: 0; top: 0; width: 100%; }
+    .num b > .final { visibility: hidden; }
     .bar { display: grid; width: 100%; max-width: 760px; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 32px; gap: 14px; align-items: center; padding: 7px 0; }
     .bar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     /* An artist's bar fills once it scrolls into view, a moment after its row arrives, and empties
@@ -266,8 +283,8 @@
     main { grid-row: 2; overflow-y: auto; margin-right: 5px; padding: 16px 40px 48px; min-width: 0; }
     .rise { animation: rise .35s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 16ms); }
     @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-    .row, .card, .bar { transition: background-color .15s, opacity .35s var(--ease) var(--d, 0ms), transform .35s var(--ease) var(--d, 0ms); }
-    .row.below, .card.below, .bar.below { opacity: 0; transform: translateY(10px); }
+    .row, .card, .bar, .reveal { transition: background-color .15s, opacity .35s var(--ease) var(--d, 0ms), transform .35s var(--ease) var(--d, 0ms); }
+    .row.below, .card.below, .bar.below, .reveal.below { opacity: 0; transform: translateY(10px); }
     h1 { font: 600 32px/1.1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
     h2 { color: var(--mute); font-size: 13px; font-weight: 500; margin: 36px 0 14px; }
     .search { width: 100%; max-width: 520px; background: none; border: 0; border-bottom: 1px solid var(--faint); color: var(--fg);
@@ -459,7 +476,9 @@
     .meta b, .meta span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .meta b { font: 600 24px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
     .meta span { color: var(--mute); font-size: 15px; margin-top: 2px; }
-    .lyrics { position: relative; height: 100vh; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+    /* The lines scroll inside this box, so it cuts off anything outside it. It reaches 48px past the
+       text on each side, so a word's glow at the start or end of a line fades out instead of being cut. */
+    .lyrics { position: relative; height: 100vh; overflow: hidden; padding: 0 48px; margin: 0 -48px; -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
     .lyrics.unsynced { overflow-y: auto; }
     .lyr { transition: transform 1.1s cubic-bezier(.22, .9, .24, 1); will-change: transform; }
     .lyrics.unsynced .lyr { padding: 22vh 0; transform: none !important; }
@@ -488,6 +507,79 @@
     .fl .bg .w { color: transparent; -webkit-background-clip: text; background-clip: text; transition: --bg-lit 1.2s ease-out, --bg-rest .9s, text-shadow .8s;
       background-image: linear-gradient(90deg, var(--bg-lit) calc(var(--w, 0%) * 1.22 - 22%), var(--bg-rest) calc(var(--w, 0%) * 1.22)); }
     .fl.on .bg .w { transition: --bg-lit .15s, --bg-rest .9s, text-shadow .8s; }
+    /* The year in review. */
+    .statstop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; max-width: 760px; }
+    .chip.review { color: var(--fg); }
+    .kicker { margin-top: 12px; color: var(--faint); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    h1.yearbig { margin-top: 4px; font-size: 112px; line-height: 1; letter-spacing: -.05em; }
+    .nums.four { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
+    .yhero { display: flex; align-items: flex-end; gap: 28px; max-width: 760px; text-align: left; }
+    .yhero img { width: 184px; height: 184px; flex: none; object-fit: cover; background: var(--art); transition: transform .4s var(--ease); }
+    .yhero:hover img { transform: scale(1.02); }
+    .yhero.reveal:active, .yartist.reveal:active { transform: scale(.99); }
+    .yhero b, .yartist b { display: block; font: 600 34px/1.12 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
+    .yhero span { display: block; margin-top: 6px; color: var(--mute); font-size: 15px; }
+    .yhero small, .yartist small { display: block; margin-top: 14px; color: var(--mute); font-size: 13px; }
+    .yartist { display: block; margin-bottom: 18px; text-align: left; }
+    .yartist small { margin-top: 6px; }
+    .months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; max-width: 760px; align-items: end; }
+    .months div { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; height: 172px; }
+    .months i { display: block; height: calc(var(--h, 0) * 140px); min-height: 2px; border-radius: 2px 2px 0 0; background: var(--faint); transform-origin: bottom;
+      transform: scaleY(0); transition: transform .8s var(--ease) calc(var(--n, 0) * 45ms + 150ms); }
+    .months.filled i { transform: none; }
+    .months.below i { transition-delay: 0ms; }
+    #app.still .months i { transform: none; }
+    .months .top i { background: var(--fg); }
+    .months .none i { background: var(--line); }
+    .months span { color: var(--mute); font-size: 12px; text-align: center; }
+    .months .top span { color: var(--fg); }
+    .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 760px; }
+    .tile { padding: 18px 20px; border: 1px solid var(--line); border-radius: 8px; }
+    .tile span, .tile small { display: block; color: var(--mute); font-size: 13px; }
+    .tile b { display: block; margin: 6px 0 4px; font: 600 24px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+    /* Lyric effects, chosen in Settings. Each replaces the sweep on the line's own words. */
+    #focus.fx-glow .fl.on:not(.echo) > .w { transition: filter .5s; }
+    #focus.fx-glow .fl.on:not(.echo) > .w.lit { text-shadow: none; filter: drop-shadow(0 0 8px rgba(255, 255, 255, .6)) drop-shadow(0 0 22px rgba(255, 255, 255, .3)); }
+    #focus.fx-float .fl > .w { transition: transform .8s var(--ease), text-shadow .8s; }
+    #focus.fx-float .fl.on:not(.echo) > .w { transform: translateY(calc(var(--w, 0%) * -.14)); transition: transform .25s ease-out, text-shadow .8s; }
+    #focus.fx-pop .fl.on:not(.echo) > .w { background-image: none; color: #4a4a4a; transition: color .15s, text-shadow .8s; }
+    #focus.fx-pop .fl.on:not(.echo) > .w.lit { color: #fff; animation: lyric-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+    @keyframes lyric-pop { 40% { transform: translateY(-7px) scale(1.12); } }
+    #focus.fx-blur .fl { transition: color .9s, transform 1s var(--ease), filter .9s; }
+    #focus.fx-blur .fl:not(.on) { filter: blur(2.5px); }
+    #focus.fx-blur .fl:not(.on):hover { filter: none; }
+    #focus.fx-blur .fl.on:not(.echo) > .w { background-image: none; color: rgba(255, 255, 255, .3); filter: blur(3px); transition: color .4s, filter .4s, text-shadow .8s; }
+    #focus.fx-blur .fl.on:not(.echo) > .w.lit { color: #fff; filter: none; }
+    #focus.fx-reveal .fl.on:not(.echo) > .w { background-image: none; color: rgba(255, 255, 255, .1); transform: translateY(10px); transition: color .35s, transform .5s var(--ease), text-shadow .8s; }
+    #focus.fx-reveal .fl.on:not(.echo) > .w.lit { color: #fff; transform: none; }
+    #focus.fx-line .fl.on:not(.echo) > .w { background-image: none; color: #fff; transition: color .6s, text-shadow .8s; }
+    /* On a strong beat or a drop, the sung words of the current line answer in each effect's own way.
+       Their timing comes from --beat, so these rules move fast and leave the fading to it. */
+    #focus .fl.on:not(.echo) > .w.lit { text-shadow: 0 0 calc(14px + var(--beat, 0) * 10px) rgba(255, 255, 255, calc(.3 + var(--beat, 0) * .45)); transition: text-shadow .08s; }
+    #focus.fx-glow .fl.on:not(.echo) > .w.lit { text-shadow: none; transition: filter .08s;
+      filter: drop-shadow(0 0 calc(8px + var(--beat, 0) * 8px) rgba(255, 255, 255, calc(.6 + var(--beat, 0) * .4))) drop-shadow(0 0 calc(22px + var(--beat, 0) * 26px) rgba(255, 255, 255, calc(.3 + var(--beat, 0) * .4))); }
+    #focus.fx-float .fl.on:not(.echo) > .w.lit { transform: translateY(calc(var(--w, 0%) * -.14 - var(--beat, 0) * 5px)); transition: transform .1s ease-out, text-shadow .08s; }
+    #focus.fx-pop .fl.on:not(.echo) > .w.lit { transform: translateY(calc(var(--beat, 0) * -5px)) scale(calc(1 + var(--beat, 0) * .06)); transition: color .15s, text-shadow .08s; }
+    #focus.fx-reveal .fl.on:not(.echo) > .w.lit { transform: translateY(calc(var(--beat, 0) * -4px)); transition: color .35s, transform .1s ease-out, text-shadow .08s; }
+    #focus.fx-blur .fl.on:not(.echo) > .w.lit { transition: color .4s, filter .4s, text-shadow .08s; }
+    #focus.fx-line .fl.on:not(.echo) > .w { transition: color .6s, text-shadow .08s; }
+    /* A dropdown: a chip that opens a list like the right-click menu. */
+    .pick { position: relative; }
+    .pick > button { display: inline-flex; align-items: center; gap: 10px; padding: 5px 12px 5px 14px; border: 1px solid var(--track); border-radius: 999px; color: var(--fg); font-size: 13px;
+      transition: border-color .15s; }
+    .pick > button:hover, .pick.open > button { border-color: var(--faint); }
+    .pick > button svg { width: 10px; height: 10px; fill: none; stroke: var(--mute); stroke-width: 1.5; transition: transform .25s var(--ease); }
+    .pick.open > button svg { transform: rotate(180deg); }
+    .picklist { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: none; min-width: 150px; padding: 4px; background: var(--menu);
+      border: 1px solid var(--menu-line); border-radius: 6px; transform-origin: top right; }
+    .pick.open .picklist { display: block; animation: menu-in .12s var(--ease); }
+    .picklist button { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; padding: 7px 10px 7px 12px; border-radius: 4px;
+      color: var(--menu-text); font-size: 13px; text-align: left; }
+    .picklist button:hover, .picklist button:focus-visible { background: var(--menu-hover); color: var(--fg); outline: none; }
+    .picklist button:active { transform: none; }
+    .picklist button.on { color: var(--fg); }
+    .picklist button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; visibility: hidden; }
+    .picklist button.on svg { visibility: visible; }
     .fctl { position: absolute; left: 50%; bottom: 26px; display: flex; gap: 22px; align-items: center; transform: translate(-50%, 10px);
       opacity: 0; transition: opacity .3s, transform .3s var(--ease); }
     #focus.awake .fctl { opacity: 1; transform: translate(-50%, 0); }
@@ -654,10 +746,10 @@
         const belowEdge = !inView && entry.boundingClientRect.top > entry.rootBounds.top + entry.rootBounds.height / 2;
         el.style.setProperty('--d', (belowEdge ? 0 : Math.min(order++, MAX_REVEAL_STAGGER) * 16) + 'ms');
         el.classList.toggle('below', belowEdge);
-        if (el.classList.contains('bar') && (inView || belowEdge)) el.classList.toggle('filled', inView);
+        if ((el.classList.contains('bar') || el.classList.contains('months')) && (inView || belowEdge)) el.classList.toggle('filled', inView);
       }
     }, { root: main, threshold: [CARD_SHOWN_AT, ROW_SHOWN_AT] });
-    const followScroll = root => root.querySelectorAll('.row, .card, .bar').forEach(el => nearby.observe(el));
+    const followScroll = root => root.querySelectorAll('.row, .card, .bar, .reveal').forEach(el => nearby.observe(el));
 
     // The rise when a page opens.
     const stagger = root => {
@@ -666,7 +758,7 @@
         el.style.setProperty('--i', Math.min(i, MAX_REVEAL_STAGGER));
         el.classList.add('rise');
       });
-      riseIn(root.querySelectorAll('.row, .card, .bar'), main.getBoundingClientRect().bottom);
+      riseIn(root.querySelectorAll('.row, .card, .bar, .reveal'), main.getBoundingClientRect().bottom);
     };
     const riseIn = (els, bottom) => {
       if (calm()) return;
@@ -1181,12 +1273,26 @@
 
     // Stats count a song once it has played for a while, and keep the most played ones.
     const statsCutoff = days => dayKey(new Date(Date.now() - (days - 1) * 86400000));
+    // A week starts on the day the PC's language starts it, a month on its 1st, both in local time.
+    // Days are kept as they always were, so only what is added up changes.
+    const weekStartsOn = () => {
+      try {
+        const locale = new Intl.Locale(navigator.language || Intl.DateTimeFormat().resolvedOptions().locale);
+        const info = locale.getWeekInfo ? locale.getWeekInfo() : locale.weekInfo;
+        if (info && info.firstDay) return info.firstDay % 7;
+      } catch (e) { /* Monday then */ }
+      return 1;
+    };
+    const rangeStart = range => {
+      const now = new Date();
+      if (range === 'month') return new Date(now.getFullYear(), now.getMonth(), 1);
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() - weekStartsOn() + 7) % 7);
+    };
     // A week or a month adds up its days. Songs and artists use what all time knows about them.
     const statsFor = range => {
       const { stats } = meloir.prefs;
-      const span = (STATS_RANGES.find(r => r[0] === range) || STATS_RANGES[2])[2];
-      if (!span) return { ms: stats.ms, plays: stats.plays, tracks: Object.values(stats.tracks), artists: Object.entries(stats.artists).map(([name, a]) => ({ name, ...a })) };
-      const from = statsCutoff(span), days = Object.entries(stats.days || {}).filter(([key]) => key >= from).map(([, d]) => d);
+      if (range !== 'week' && range !== 'month') return { ms: stats.ms, plays: stats.plays, tracks: Object.values(stats.tracks), artists: Object.entries(stats.artists).map(([name, a]) => ({ name, ...a })) };
+      const from = dayKey(rangeStart(range)), days = Object.entries(stats.days || {}).filter(([key]) => key >= from).map(([, d]) => d);
       const songs = {}, people = {};
       let ms = 0, plays = 0;
       for (const d of days) {
@@ -1201,6 +1307,40 @@
         artists: Object.entries(people).map(([name, n]) => ({ name, n, uri: (stats.artists[name] || {}).uri })),
       };
     };
+    // Up to a day it reads in hours and minutes, beyond that in days and hours. While counting up,
+    // the units are those of where it ends (`total`), so "2 days 3 h" never passes through the longer
+    // "23 h 59 min" on the way and the text only ever grows into its final width.
+    const listened = (value, total = value) => {
+      const days = Math.floor(value / 1440), hours = Math.floor(value % 1440 / 60);
+      if (total >= 1440) return days + (days === 1 ? ' day ' : ' days ') + hours + ' h';
+      if (total >= 60) return Math.floor(value / 60) + ' h ' + (value % 60) + ' min';
+      return value + ' min';
+    };
+    // A big number that counts up as the page opens. An unseen copy holds its place: the widest text
+    // it passes on the way ("0 h 10 min" is wider than "1 h 1 min"), so counting never moves the page.
+    const COUNT_SAMPLES = 200;
+    const number = (value, label, format = String) => {
+      let widest = format(value, value);
+      for (let i = 0; i <= COUNT_SAMPLES; i++) {
+        const text = format(Math.round(value * i / COUNT_SAMPLES), value);
+        const digits = t => t.replace(/\D/g, '').length;
+        if (text.length > widest.length || (text.length === widest.length && digits(text) > digits(widest))) widest = text;
+      }
+      const shown = h('span', {}, format(calm() ? value : 0, value));
+      if (!calm()) {
+        const started = performance.now();
+        const step = now => {
+          const done = Math.min(1, (now - started) / STATS_COUNT_MS);
+          shown.textContent = format(Math.round(value * (1 - Math.pow(1 - done, 3))), value);
+          if (done < 1 && shown.isConnected) requestAnimationFrame(step);
+        };
+        setTimeout(() => requestAnimationFrame(step), 200);
+      }
+      return h('div', { className: 'num' }, h('b', {}, h('span', { className: 'final', ariaHidden: 'true' }, widest), shown), h('span', {}, label));
+    };
+    // Years with listening in them, newest first. Days are kept for a little over a year.
+    const statsYears = () => [...new Set(Object.entries(meloir.prefs.stats.days || {}).filter(([, d]) => d.plays || d.ms).map(([key]) => key.slice(0, 4)))].sort().reverse();
+
     const openStats = () => show('stats', () => {
       const all = meloir.prefs.stats;
       if (!all.plays) return [h('h1', {}, 'Stats'), h('p', { className: 'note' }, 'Nothing yet. Songs count here after 30 seconds of listening.')];
@@ -1211,31 +1351,13 @@
       const long = date => date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
       const since = range === 'all' ? 'Since ' + long(new Date(all.since))
         : stats.partial ? 'Counting days since ' + (stats.firstDay ? long(new Date(stats.firstDay + 'T00:00')) : 'today')
-          : 'The last ' + (STATS_RANGES.find(r => r[0] === range) || [])[2] + ' days';
+          : 'Since ' + rangeStart(range).toLocaleDateString(undefined, { weekday: range === 'week' ? 'long' : undefined, day: 'numeric', month: 'long' });
       if (!stats.plays) return [h('h1', {}, 'Stats'), ranges, h('p', { className: 'note' }, since + '. Nothing played in this time yet.')];
       const minutes = Math.round(stats.ms / 60000);
-      // Up to a day it reads in hours and minutes, beyond that in days and hours.
-      const listened = value => {
-        const days = Math.floor(value / 1440), hours = Math.floor(value % 1440 / 60);
-        if (days) return days + (days === 1 ? ' day ' : ' days ') + hours + ' h';
-        return (hours ? hours + ' h ' : '') + (value % 60) + ' min';
-      };
       const tracks = stats.tracks.sort((a, b) => b.n - a.n).slice(0, STATS_TOP);
       const artists = stats.artists.sort((a, b) => b.n - a.n);
-      const number = (value, label, format = String) => {
-        const shown = h('b', {}, format(calm() ? value : 0));
-        if (!calm()) {
-          const started = performance.now();
-          const step = now => {
-            const done = Math.min(1, (now - started) / STATS_COUNT_MS);
-            shown.textContent = format(Math.round(value * (1 - Math.pow(1 - done, 3))));
-            if (done < 1 && shown.isConnected) requestAnimationFrame(step);
-          };
-          setTimeout(() => requestAnimationFrame(step), 200);
-        }
-        return h('div', { className: 'num' }, shown, h('span', {}, label));
-      };
-      return [h('h1', {}, 'Stats'), ranges,
+      const reviews = statsYears().map(year => h('button', { className: 'chip review', onclick: () => openYear(year) }, year + ' in review'));
+      return [h('h1', {}, 'Stats'), h('div', { className: 'statstop' }, ranges, reviews.length ? h('div', { className: 'chips ranges' }, reviews) : null),
         h('p', { className: 'note' }, since),
         h('div', { className: 'nums' }, number(minutes, 'Listened', listened), number(stats.plays, 'Plays'), number(artists.length, 'Artists')),
         h('h2', {}, 'Top songs'), ...tracks.map((t, n) => {
@@ -1246,6 +1368,91 @@
         h('h2', {}, 'Top artists'), ...artists.slice(0, STATS_TOP).map((artist, n) => h('button', { className: 'bar', style: '--n: ' + n,
           onclick: () => { if (artist.uri) openArtist(idFrom(artist.uri)); } },
           h('span', {}, artist.name), h('i', { style: 'width: ' + artist.n / artists[0].n * 100 + '%' }), h('small', {}, String(artist.n))))];
+    });
+
+    // A look back at one year, from the days Stats keeps. Songs and artists use what all time knows about them.
+    const yearFor = year => {
+      const { stats } = meloir.prefs;
+      const days = Object.entries(stats.days || {}).filter(([key, d]) => key.startsWith(year + '-') && (d.plays || d.ms)).sort(([a], [b]) => (a < b ? -1 : 1));
+      const songs = {}, people = {}, months = Array(12).fill(0), weekdays = Array(7).fill(0);
+      let ms = 0, plays = 0, biggest = null, streak = { length: 0 }, run = null;
+      for (const [key, d] of days) {
+        const date = new Date(key + 'T00:00');
+        ms += d.ms; plays += d.plays;
+        months[date.getMonth()] += d.ms;
+        weekdays[date.getDay()] += d.ms;
+        if (!biggest || d.ms > biggest.ms) biggest = { date, ms: d.ms };
+        for (const [uri, n] of Object.entries(d.tracks || {})) songs[uri] = (songs[uri] || 0) + n;
+        for (const [name, n] of Object.entries(d.artists || {})) people[name] = (people[name] || 0) + n;
+        // Days in a row with something played. Rounding keeps a clock change from breaking a run.
+        run = run && Math.round((date - run.last) / 86400000) === 1 ? { ...run, last: date, length: run.length + 1 } : { first: date, last: date, length: 1 };
+        if (run.length > streak.length) streak = run;
+      }
+      return {
+        ms, plays, months, weekdays, biggest, streak, songCount: Object.keys(songs).length, firstDay: days.length ? days[0][0] : null,
+        tracks: Object.entries(songs).filter(([uri]) => stats.tracks[uri]).map(([uri, n]) => ({ ...stats.tracks[uri], n })).sort((a, b) => b.n - a.n),
+        artists: Object.entries(people).map(([name, n]) => ({ name, n, uri: (stats.artists[name] || {}).uri })).sort((a, b) => b.n - a.n),
+      };
+    };
+    const openYear = year => show('year' + year, () => {
+      const y = yearFor(year);
+      const top = [h('p', { className: 'kicker' }, 'Your year in music'), h('h1', { className: 'yearbig' }, year)];
+      if (!y.plays) return [...top, h('p', { className: 'note' }, 'Nothing played in ' + year + ' yet.')];
+      const day = (date, month = 'long') => date.toLocaleDateString(undefined, { day: 'numeric', month });
+      const hoursText = value => listened(Math.round(value / 60000));
+      const now = new Date();
+      const counted = y.firstDay > year + '-01-01' ? 'Counted since ' + day(new Date(y.firstDay + 'T00:00')) + '.' : 'All of ' + year + '.';
+      const parts = [...top, h('p', { className: 'note' }, counted),
+        h('div', { className: 'nums four' }, number(Math.round(y.ms / 60000), 'Listened', listened), number(y.plays, 'Plays'),
+          number(y.songCount, 'Songs'), number(y.artists.length, 'Artists'))];
+
+      // The song and the artist of the year, each with the ones that came after them.
+      const [first, ...rest] = y.tracks;
+      if (first) {
+        const cover = first.album && first.album.images && first.album.images[0] ? sized(first.album.images[0].url, 'large') : '';
+        parts.push(h('h2', {}, 'Song of the year'),
+          h('button', { className: 'yhero reveal', onclick: () => { if (first.album && first.album.uri) openAlbum(idFrom(first.album.uri)); } },
+            h('img', { src: cover, alt: '' }),
+            h('div', {}, h('b', {}, first.name), h('span', {}, (first.artists || []).map(a => a.name).join(', ')),
+              h('small', {}, first.n + (first.n === 1 ? ' play' : ' plays') + (first.duration_ms ? ' · ' + hoursText(first.n * first.duration_ms) : '')))));
+        if (rest.length) parts.push(h('h2', {}, 'Also on repeat'), ...rest.slice(0, YEAR_TOP).map((t, n) => {
+          const el = row(t, n + 1);
+          el.querySelector('.al').textContent = t.n + (t.n === 1 ? ' play' : ' plays');
+          return el;
+        }));
+      }
+      const [lead] = y.artists;
+      if (lead) parts.push(h('h2', {}, 'Artist of the year'),
+        h('button', { className: 'yartist reveal', onclick: () => { if (lead.uri) openArtist(idFrom(lead.uri)); } }, h('b', {}, lead.name),
+          h('small', {}, lead.n + (lead.n === 1 ? ' play' : ' plays') + ', ' + Math.round(lead.n / y.plays * 100) + '% of everything you played')),
+        ...y.artists.slice(1, YEAR_TOP + 1).map((artist, n) => h('button', { className: 'bar', style: '--n: ' + n,
+          onclick: () => { if (artist.uri) openArtist(idFrom(artist.uri)); } },
+          h('span', {}, artist.name), h('i', { style: 'width: ' + artist.n / lead.n * 100 + '%' }), h('small', {}, String(artist.n)))));
+
+      // Month by month. Months still to come, or from before counting began, stay flat.
+      const peak = Math.max(...y.months);
+      const busiest = y.months.indexOf(peak);
+      const firstMonth = +y.firstDay.slice(5, 7) - 1;
+      parts.push(h('h2', {}, 'Month by month'),
+        h('div', { className: 'months reveal' }, y.months.map((value, m) => {
+          const ahead = +year === now.getFullYear() && m > now.getMonth();
+          const name = new Date(+year, m, 1).toLocaleDateString(undefined, { month: 'short' });
+          return h('div', { className: (m === busiest ? 'top' : '') + (ahead || m < firstMonth ? ' none' : ''), style: '--n: ' + m + '; --h: ' + (peak ? value / peak : 0),
+            title: name + ': ' + hoursText(value) }, h('i'), h('span', {}, name));
+        })),
+        h('p', { className: 'note' }, 'Most in ' + new Date(+year, busiest, 1).toLocaleDateString(undefined, { month: 'long' }) + ', with ' + hoursText(peak) + '.'));
+
+      // A few things worth knowing.
+      const favourite = y.weekdays.indexOf(Math.max(...y.weekdays));
+      const weekday = new Date(2024, 0, 7 + favourite).toLocaleDateString('en-US', { weekday: 'long' });
+      const tile = (label, value, about) => h('div', { className: 'tile reveal' }, h('span', {}, label), h('b', {}, value), about ? h('small', {}, about) : null);
+      const { streak } = y;
+      parts.push(h('h2', {}, 'Highlights'), h('div', { className: 'tiles' },
+        tile('Biggest day', day(y.biggest.date), hoursText(y.biggest.ms)),
+        tile('Longest streak', streak.length + (streak.length === 1 ? ' day' : ' days'),
+          streak.length > 1 ? day(streak.first, 'short') + ' to ' + day(streak.last, 'short') : 'Something played every day'),
+        tile('Favourite day', weekday + 's', hoursText(y.weekdays[favourite]) + ' in all')));
+      return parts;
     });
 
     const openAlbum = id => show('album' + id, async () => {
@@ -1501,10 +1708,68 @@
         h('h2', {}, 'Glow'),
         h('div', { className: 'set' },
           glowSwitch('Cursor', 'A soft light that follows the mouse.', 'cursorGlow', applyLook),
-          glowSwitch('Beats', 'The line in focus mode pulses on strong beats.', 'beatGlow'),
-          glowSwitch('Drops', 'The line in focus mode flashes where the song gets clearly louder.', 'dropGlow')),
+          glowSwitch('Beats', 'The sung words in focus mode answer strong beats, each lyric effect in its own way.', 'beatGlow'),
+          glowSwitch('Drops', 'They flare for longer where the song gets clearly louder.', 'dropGlow')),
 
         h('h2', {}, 'Focus mode'),
+        (() => {
+          const about = h('p', {});
+          const choice = h('span');
+          const mark = d => {
+            const root = document.createElementNS(NS, 'svg');
+            root.setAttribute('viewBox', '0 0 12 12');
+            const path = document.createElementNS(NS, 'path');
+            path.setAttribute('d', d);
+            root.append(path);
+            return root;
+          };
+          const current = () => LYRIC_EFFECTS.find(e => e[0] === meloir.prefs.lyricEffect) || LYRIC_EFFECTS[0];
+          const options = LYRIC_EFFECTS.map(([value, label]) => h('button', { role: 'menuitemradio',
+            onclick: () => {
+              meloir.setPref('lyricEffect', value);
+              show();
+              applyLook();
+              close();
+              opener.focus();
+            } }, h('span', {}, label), mark('M2 6.5l2.6 2.5L10 3.5')));
+          const show = () => {
+            const [value, label, text] = current();
+            choice.textContent = label;
+            about.textContent = text;
+            options.forEach((option, i) => {
+              option.classList.toggle('on', LYRIC_EFFECTS[i][0] === value);
+              option.ariaChecked = String(LYRIC_EFFECTS[i][0] === value);
+            });
+          };
+          const outside = event => { if (!event.composedPath().includes(pick)) close(); };
+          const keys = event => {
+            const at = options.indexOf(shadowActive());
+            if (event.key === 'Escape') { close(); opener.focus(); }
+            else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') options[(at + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length].focus();
+            else return;
+            event.preventDefault();
+            event.stopPropagation();
+          };
+          const shadowActive = () => pick.getRootNode().activeElement;
+          const open = () => {
+            pick.classList.add('open');
+            opener.ariaExpanded = 'true';
+            window.addEventListener('mousedown', outside, true);
+            window.addEventListener('keydown', keys, true);
+            (options.find(o => o.classList.contains('on')) || options[0]).focus({ preventScroll: true });
+          };
+          const close = () => {
+            pick.classList.remove('open');
+            opener.ariaExpanded = 'false';
+            window.removeEventListener('mousedown', outside, true);
+            window.removeEventListener('keydown', keys, true);
+          };
+          const opener = h('button', { ariaLabel: 'Lyric effect', ariaHasPopup: 'menu', ariaExpanded: 'false',
+            onclick: () => (pick.classList.contains('open') ? close() : open()) }, choice, mark('M2 4.5l4 4 4-4'));
+          const pick = h('div', { className: 'pick' }, opener, h('div', { className: 'picklist', role: 'menu' }, options));
+          show();
+          return h('div', { className: 'set' }, h('div', { className: 'line' }, h('b', {}, 'Lyric effect'), pick), about);
+        })(),
         setting('Cover tilt', 'The cover leans toward the mouse in focus mode.', prefSwitch('coverTilt', 'Cover tilt', applyLook)),
         h('div', { className: 'set' },
           h('div', { className: 'line' }, h('b', {}, 'Blur behind the cover'), blurValue),
@@ -1945,7 +2210,7 @@
         return;
       }
       stage.animate(slide, { ...cover, delay: COVER_WAIT_MS });
-      lyricsBox.style.cssText = `display: block; position: absolute; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px;`;
+      lyricsBox.style.cssText = `display: block; position: absolute; margin: 0; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px;`;
       lyricsBox.animate([{ opacity: fadedFrom === null ? 1 : fadedFrom, transform: 'none' }, { opacity: 0, transform: 'translateX(40px)' }],
         { duration: LYRICS_FADE_OUT_MS, easing: 'ease-out', fill: 'forwards' })
         .onfinish = () => { if (!lyricsShown) lyricsBox.removeAttribute('style'); };
@@ -2087,7 +2352,11 @@
         beatFade = drop ? DROP_FADE_MS : BEAT_FADE_MS;
       }
       const shown = (on ? beatLevel : 0).toFixed(2);
-      if (shown !== beatShown) focusProgress.style.setProperty('--beat', beatShown = shown);
+      if (shown !== beatShown) {
+        beatShown = shown;
+        focusProgress.style.setProperty('--beat', shown);
+        lyricsBox.style.setProperty('--beat', shown);
+      }
     };
 
     const focusTick = () => {
@@ -2112,6 +2381,13 @@
           line.el.classList.toggle('on', i === index || held.includes(i));
           line.el.classList.toggle('echo', echoes.includes(i));
           line.el.classList.toggle('past', i < index && !held.includes(i));
+          if (i === index || held.includes(i)) return;
+          for (const word of line.words) {
+            if (!word.swept) continue;
+            word.swept = 0;
+            word.el.style.setProperty('--w', '0%');
+            word.el.classList.remove('lit');
+          }
         });
       }
       if (index !== activeLine) {
@@ -2450,6 +2726,7 @@
       app.classList.toggle('backdrop-on', !!meloir.prefs.coverBackdrop);
       app.style.setProperty('--backdrop', meloir.prefs.coverBackdropLevel / 100 * BACKDROP_MAX_OPACITY);
       app.classList.toggle('still', meloir.prefs.still);
+      for (const [name] of LYRIC_EFFECTS) focus.classList.toggle('fx-' + name, meloir.prefs.lyricEffect === name);
       if (!meloir.prefs.cursorGlow) cursorGlows.forEach(el => el.classList.remove('on'));
       if (!meloir.prefs.coverTilt) {
         stage.style.removeProperty('--tilt-x');
@@ -2485,7 +2762,9 @@
       const key = dayKey(new Date());
       if (!stats.days[key]) {
         stats.days[key] = { ms: 0, plays: 0, tracks: {}, artists: {} };
-        const keep = Object.keys(stats.days).sort().slice(-STATS_KEEP_DAYS);
+        // At least 400 days, and always all of this year and last year, so each year's review stays whole.
+        const lastYear = (new Date().getFullYear() - 1) + '-01-01';
+        const keep = Object.keys(stats.days).sort().filter((k, i, all) => k >= lastYear || i >= all.length - STATS_KEEP_DAYS);
         stats.days = Object.fromEntries(keep.map(k => [k, stats.days[k]]));
       }
       return stats.days[key];
@@ -2511,8 +2790,15 @@
       day.plays++;
       day.tracks[item.uri] = (day.tracks[item.uri] || 0) + 1;
       for (const artist of item.artists || []) day.artists[artist.name] = (day.artists[artist.name] || 0) + 1;
-      // The most played songs are kept, and every song from the last month, so a week or a month can show them.
-      const recent = new Set(Object.entries(stats.days).filter(([key]) => key >= statsCutoff(30)).flatMap(([, d]) => Object.keys(d.tracks)));
+      // The most played songs are kept, and every song from the last 31 days, so a week or a month can show them.
+      const recent = new Set(Object.entries(stats.days).filter(([key]) => key >= statsCutoff(31)).flatMap(([, d]) => Object.keys(d.tracks)));
+      // And each kept year's top songs, for its review.
+      const years = {};
+      for (const [key, d] of Object.entries(stats.days)) {
+        const year = years[key.slice(0, 4)] = years[key.slice(0, 4)] || {};
+        for (const [uri, n] of Object.entries(d.tracks)) year[uri] = (year[uri] || 0) + n;
+      }
+      for (const year of Object.values(years)) Object.entries(year).sort((a, b) => b[1] - a[1]).slice(0, YEAR_KEEP_SONGS).forEach(([uri]) => recent.add(uri));
       const kept = Object.values(stats.tracks).sort((a, b) => b.n - a.n).filter((track, i) => i < MAX_STATS_SONGS || recent.has(track.uri));
       stats.tracks = Object.fromEntries(kept.map(track => [track.uri, track]));
       saveListening();

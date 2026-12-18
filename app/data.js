@@ -170,7 +170,25 @@
     return lines;
   };
 
-  // Each word's own start and length. A word split into syllables has `part` set on its pieces.
+  // Sources split some words into syllables, mostly without saying which pieces belong together, so
+  // a space after every piece gave "Eve ry sin gle night". The line's own text shows where its
+  // spaces are. Without it, pieces that carry their own spaces are taken as they are.
+  const spaceWords = (pieces, lineText) => {
+    const text = String(lineText || '');
+    const own = pieces.some(piece => /\s$/.test(piece));
+    let at = 0;
+    return pieces.map((piece, i) => {
+      const bare = piece.trim();
+      const found = text && bare ? text.indexOf(bare, at) : -1;
+      if (found >= 0) {
+        at = found + bare.length;
+        return i < pieces.length - 1 && /\s/.test(text.charAt(at)) ? bare + ' ' : bare;
+      }
+      return own || /\s$/.test(piece) || i === pieces.length - 1 ? piece : piece + ' ';
+    });
+  };
+
+  // Each word's own start and length. A word split into syllables may have `part` set on its pieces.
   const toTimedLine = line => {
     const all = (line.syllabus || []).filter(piece => piece.text);
     const pieces = all.filter(piece => !piece.isBackground);
@@ -178,28 +196,32 @@
     if (!pieces.length) {
       return line.text && line.text.trim() ? { start: Number(line.time), end: Number(line.time) + Number(line.duration), text: line.text } : null;
     }
-    const toWord = piece => ({
-      at: Number(piece.time),
-      end: Number(piece.time) + Number(piece.duration),
-      text: piece.part || /\s$/.test(piece.text) ? piece.text : piece.text + ' ',
-    });
+    const toWords = (list, lineText) => {
+      const texts = spaceWords(list.map(piece => piece.text), lineText);
+      return list.map((piece, i) => ({
+        at: Number(piece.time),
+        end: Number(piece.time) + Number(piece.duration),
+        text: piece.part ? piece.text : texts[i],
+      }));
+    };
+    const words = toWords(pieces, line.text);
     return {
       start: Number(line.time),
-      text: pieces.map(piece => piece.text).join(''),
-      words: pieces.map(toWord),
-      background: backing(all.filter(piece => piece.isBackground).map(toWord)),
+      text: words.map(word => word.text).join('').trim(),
+      words,
+      background: backing(toWords(all.filter(piece => piece.isBackground), null)),
       voice: line.element && line.element.singer,
     };
   };
 
   // Answers are kept, so a song is only asked for once. The service limits how fast it is asked.
-  const LYRICS_CACHE = 'meloir.lyrics8.', LYRICS_CACHE_INDEX = 'meloir.lyrics8.index', LYRICS_CACHE_SIZE = 200, RATE_LIMIT_WAIT_MS = 120000;
+  const LYRICS_CACHE = 'meloir.lyrics9.', LYRICS_CACHE_INDEX = 'meloir.lyrics9.index', LYRICS_CACHE_SIZE = 200, RATE_LIMIT_WAIT_MS = 120000;
 
   // Earlier versions kept answers from fewer sources, with words timed too long, kept lines
   // without words where lrc.red had them, left out backing vocals and singers, or kept LRCLIB's
-  // rougher words where lrc.red had better ones.
+  // rougher words where lrc.red had better ones. Version 8 put a space between a word's syllables.
   try {
-    Object.keys(localStorage).filter(key => /^meloir\.lyrics[234567]?\./.test(key)).forEach(key => localStorage.removeItem(key));
+    Object.keys(localStorage).filter(key => /^meloir\.lyrics[2345678]?\./.test(key)).forEach(key => localStorage.removeItem(key));
   } catch (e) { /* nothing kept */ }
 
   const cached = uri => {
@@ -315,9 +337,10 @@
     const longest = Math.max(WORD_MIN_MS, (gaps[Math.floor(gaps.length / 2)] || 0) * WORD_PACE_TIMES);
     return lines.filter(l => l.text && l.text.trim()).map(l => {
       if (!l.words.length) return { start: l.start, end: l.end, text: l.text };
+      const texts = spaceWords(l.words.map(w => w.text), l.text);
       const words = l.words.map((w, i) => ({
         at: w.start, end: w.end || Math.min(l.words[i + 1] ? l.words[i + 1].start : l.end, w.start + longest),
-        text: /\s$/.test(w.text) || i === l.words.length - 1 ? w.text : w.text + ' ',
+        text: texts[i],
       }));
       return { start: l.start, text: l.text, words };
     });

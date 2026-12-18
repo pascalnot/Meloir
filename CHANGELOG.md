@@ -2,6 +2,25 @@
 
 What changed in each version of Meloir, newest first.
 
+## 1.7.0
+
+*18 December 2026*
+
+### New
+
+- **Lyric effects.** Settings → Focus mode → Lyric effect sets how the line being sung lights up: Sweep, as before, or Glow, Float, Pop, Blur, Reveal or Whole line.
+- **Lyrics on the beat.** With Beats or Drops on, the words already sung in focus mode answer strong beats, each lyric effect in its own way, and flare for longer on a drop.
+- **Year in review.** Stats → 2026 in review: how long you listened, the song and the artist of the year, each month's listening, and your biggest day, longest streak and favourite day of the week. Every year gets one, and this year and last year are kept whole for it.
+
+### Changed
+
+- Stats shows this week and this month instead of the last 7 and 30 days. A week starts on the day your language starts it, in local time. Everything counted before stays.
+
+### Fixed
+
+- Words split into syllables no longer show with gaps inside them, as in "Eve ry sin gle night". Lyrics already saved are looked up once more.
+- The numbers on Stats no longer push the page around while they count up.
+
 ## 1.6.0
 
 *12 December 2026*
