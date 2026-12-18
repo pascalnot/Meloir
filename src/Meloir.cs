@@ -606,7 +606,8 @@ static class Updater
 // Nothing happens unless the setting is on, and closing Meloir clears the status.
 static class DiscordStatus
 {
-    const string ClientId = "1568388184247762995";
+    // The Discord application ID is not kept in the source: build.ps1 embeds it from discord-id.txt.
+    static readonly string ClientId = ReadClientId();
     const int Pipes = 10, ConnectMs = 300, AnswerMs = 2000, RetryMs = 15000, Handshake = 0, Frame = 1, HeaderBytes = 8;
 
     public static string TestId;
@@ -631,6 +632,13 @@ static class DiscordStatus
             }
         }
         Wake.Set();
+    }
+
+    static string ReadClientId()
+    {
+        Stream stream = typeof(DiscordStatus).Assembly.GetManifestResourceStream("discord-id");
+        if (stream == null) return "";
+        using (StreamReader reader = new StreamReader(stream, Encoding.UTF8)) return reader.ReadToEnd().Trim();
     }
 
     static void Run()

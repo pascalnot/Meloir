@@ -39,9 +39,20 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
 
 $scripts = @('bridge.js', 'audio.js', 'data.js', 'ui.js' | ForEach-Object { "/resource:app\$_,$_" }) + '/resource:CHANGELOG.md,CHANGELOG.md'
+
+# The Discord application ID stays out of the repository: it comes from MELOIR_DISCORD_ID or the ignored discord-id.txt.
+$discordId = if ($env:MELOIR_DISCORD_ID) { $env:MELOIR_DISCORD_ID } elseif (Test-Path 'discord-id.txt') { (Get-Content -Raw 'discord-id.txt').Trim() } else { '' }
+if ($discordId -notmatch '^\d+$') { Write-Warning 'No Discord application ID (set MELOIR_DISCORD_ID or create discord-id.txt): the Discord status will be off.' }
+else {
+    [IO.File]::WriteAllText("$PSScriptRoot\dist\discord-id", $discordId)
+    $scripts += '/resource:dist\discord-id,discord-id'
+}
+
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu "/out:$stage\Meloir.exe" '/win32icon:assets\meloir.ico' `
     /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll @scripts 'src\Meloir.cs'
-if ($LASTEXITCODE) { throw 'Meloir.exe did not build.' }
+$built = $LASTEXITCODE -eq 0
+if (Test-Path 'dist\discord-id') { Remove-Item -Force 'dist\discord-id' }
+if (-not $built) { throw 'Meloir.exe did not build.' }
 
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu "/out:$stage\Uninstall.exe" '/win32icon:assets\meloir.ico' 'src\Uninstall.cs'
 if ($LASTEXITCODE) { throw 'Uninstall.exe did not build.' }
