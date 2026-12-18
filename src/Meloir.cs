@@ -20,7 +20,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Meloir")]
 [assembly: AssemblyProduct("Meloir")]
-[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.7.1.0")]
 
 // One DevTools connection to the page.
 class Cdp
@@ -491,7 +491,7 @@ static class Startup
 // and only if the download matches the checksum GitHub gives for it.
 static class Updater
 {
-    public const string Release = "v1.7.0";
+    public const string Release = "v1.7.1";
     const string Feed = "https://api.github.com/repos/pascalnot/Meloir/releases/latest";
     const string Downloads = "https://github.com/pascalnot/Meloir/releases/download/";
     const string AssetName = "MeloirSetup.exe", DigestPrefix = "sha256:";
@@ -808,6 +808,35 @@ static class Program
         }
     }
 
+    // A picture from the page, such as the year in review, put on the clipboard. It goes there as PNG,
+    // which Discord and browsers paste as it is, and as a bitmap for apps that only take that.
+    static void CopyImage(string base64)
+    {
+        byte[] png;
+        try { png = Convert.FromBase64String(base64); }
+        catch (FormatException) { return; }
+        if (png.Length < 8 || png[0] != 0x89 || png[1] != 0x50 || png[2] != 0x4E || png[3] != 0x47) return;
+        Thread copier = new Thread(() =>
+        {
+            try
+            {
+                using (MemoryStream stream = new MemoryStream(png))
+                using (System.Drawing.Image picture = System.Drawing.Image.FromStream(stream))
+                using (System.Drawing.Bitmap bitmap = new System.Drawing.Bitmap(picture))
+                {
+                    System.Windows.Forms.DataObject data = new System.Windows.Forms.DataObject();
+                    data.SetData(System.Windows.Forms.DataFormats.Bitmap, true, bitmap);
+                    data.SetData("PNG", false, new MemoryStream(png));
+                    // Copied, not just offered: the picture stays on the clipboard after this thread ends.
+                    System.Windows.Forms.Clipboard.SetDataObject(data, true);
+                }
+            }
+            catch (Exception e) { Log("Could not copy the picture", e); }
+        });
+        copier.SetApartmentState(ApartmentState.STA);
+        copier.Start();
+    }
+
     // A short record of what went wrong, next to the settings.
     static void Log(string what, Exception e)
     {
@@ -922,6 +951,7 @@ static class Program
             else if (message.StartsWith("discord:")) DiscordStatus.Handle(message.Substring(8));
             else if (WindowControls.Handles(message)) WindowControls.Handle(message);
             else if (message.StartsWith("copy:")) CopyText(message.Substring(5));
+            else if (message.StartsWith("copyimage:")) CopyImage(message.Substring(10));
             else if (message.StartsWith("startup:")) Startup.Handle(message.Substring(8));
         };
         Updater.Page = cdp;

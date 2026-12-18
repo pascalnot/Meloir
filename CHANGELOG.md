@@ -2,6 +2,27 @@
 
 What changed in each version of Meloir, newest first.
 
+## 1.7.1
+
+*18 December 2026*
+
+### New
+
+- **Lyric effects from the keyboard.** In focus mode, E goes to the next lyric effect and Shift+E back, with its name shown for a moment.
+- **Copy your year as an image.** Stats → 2026 in review → Copy as image puts a picture of your year on the clipboard, with the cover of the song of the year, ready to paste.
+- **New to you.** The year in review lists the artists you played for the first time. Meloir notes first plays from this version on, so for 2026 it counts from 18 December.
+
+### Changed
+
+- The glow behind sung words grows across each word as it is sung, instead of lighting the whole word at once. Backing vocals glow the same way.
+- Lyrics no longer move on the beat. The sung words still shine brighter on strong beats, and Settings → Focus mode → Lyrics glow on the beat turns that off.
+- Settings → Focus mode → Grow the line being sung, when off, keeps every line the same size.
+
+### Fixed
+
+- A line that just ended no longer looks smeared while the lyrics scroll on.
+- Lyrics stop on whole pixels when they scroll, so they stay sharp.
+
 ## 1.7.0
 
 *18 December 2026*

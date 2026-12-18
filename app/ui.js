@@ -15,7 +15,7 @@
   const PLAY_COUNTS_MS = 30000, SAVE_LISTENING_MS = 60000, MAX_STATS_SONGS = 400, STATS_TOP = 10, STATS_COUNT_MS = 900, STATS_KEEP_DAYS = 400, NEWS_DELAY_MS = 1600;
   const YEAR_TOP = 5, YEAR_KEEP_SONGS = 25;
   const STATS_RANGES = [['week', 'This week'], ['month', 'This month'], ['all', 'All time']];
-  const SHORTCUTS = [['Space', 'Play or pause'], ['F', 'Focus mode'], ['L', 'Lyrics in focus mode'], ['Q', 'Queue'], ['Ctrl+K', 'Search'],
+  const SHORTCUTS = [['Space', 'Play or pause'], ['F', 'Focus mode'], ['L', 'Lyrics in focus mode'], ['E', 'Next lyric effect'], ['Q', 'Queue'], ['Ctrl+K', 'Search'],
     ['Ctrl+F', 'Filter songs'], ['Alt+Left', 'Back'], ['Alt+Right', 'Forward'], ['Esc', 'Close'], ['?', 'This list'], ['Ctrl+Shift+U', 'Spotify\'s own interface']];
   const PAGES_KEPT = 50, FILTERED_LIST_URI = 'spotify:internal:meloir', MELOIR_LINK = 'https://github.com/pascalnot/Meloir', DISCORD_MAX_TEXT = 128, DISCORD_SEEK_MS = 3000, SETTINGS_JUMP_MS = 900, SETTINGS_TOP_PX = 12, SETTINGS_ROW_PX = 26, SETTINGS_GLIDE_MS = 70;
   const BEAT_FADE_MS = 180, DROP_FADE_MS = 800, BEAT_JUMP_MS = 1000;
@@ -23,7 +23,7 @@
   const COVER_FADE_MS = 700, MELOIR_BAR_HEIGHT = 36, SPOTIFY_BAR_HEIGHT = 64, MAX_REVEAL_STAGGER = 10, ROW_SHOWN_AT = 0.5, CARD_SHOWN_AT = 0.2, LYRICS_RETRY_MS = 8000;
   const COVER_MOVE_MS = 520, COVER_WAIT_MS = 170, LYRICS_FADE_OUT_MS = 170, LYRICS_WAIT_MS = 230, LYRICS_FADE_IN_MS = 380;
   const LYRICS_LEAVE_MS = 180, LYRICS_ARRIVE_MS = 420, LYRICS_SETTLE_MS = 350;
-  const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  const EASE = 'cubic-bezier(.2,.8,.2,1)', EFFECT_NAME_MS = 1400;
   // How the line being sung lights up in focus mode. Backing vocals keep the sweep in every one.
   const LYRIC_EFFECTS = [
     ['sweep', 'Sweep', 'The light runs through each word as it is sung.'],
@@ -509,6 +509,8 @@
     .fl.on .bg .w { transition: --bg-lit .15s, --bg-rest .9s, text-shadow .8s; }
     /* The year in review. */
     .statstop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; max-width: 760px; }
+    .statstop > .note { margin-top: 0; }
+    h1.yearbig + .statstop { margin-top: 16px; }
     .chip.review { color: var(--fg); }
     .kicker { margin-top: 12px; color: var(--faint); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
     h1.yearbig { margin-top: 4px; font-size: 112px; line-height: 1; letter-spacing: -.05em; }
@@ -553,16 +555,50 @@
     #focus.fx-reveal .fl.on:not(.echo) > .w { background-image: none; color: rgba(255, 255, 255, .1); transform: translateY(10px); transition: color .35s, transform .5s var(--ease), text-shadow .8s; }
     #focus.fx-reveal .fl.on:not(.echo) > .w.lit { color: #fff; transform: none; }
     #focus.fx-line .fl.on:not(.echo) > .w { background-image: none; color: #fff; transition: color .6s, text-shadow .8s; }
-    /* On a strong beat or a drop, the sung words of the current line answer in each effect's own way.
-       Their timing comes from --beat, so these rules move fast and leave the fading to it. */
-    #focus .fl.on:not(.echo) > .w.lit { text-shadow: 0 0 calc(14px + var(--beat, 0) * 10px) rgba(255, 255, 255, calc(.3 + var(--beat, 0) * .45)); transition: text-shadow .08s; }
+    /* On a strong beat or a drop, the sung words of the current line shine brighter. Their timing comes
+       from --beat, so these rules move fast and leave the fading to it. --shine is the beat, or nothing
+       when Lyrics glow on the beat is off. */
+    .lyrics { --shine: calc(var(--beat, 0) * var(--beat-shine-on, 1)); }
+    #focus .fl.on:not(.echo) > .w.lit { text-shadow: 0 0 calc(14px + var(--shine, 0) * 10px) rgba(255, 255, 255, calc(.3 + var(--shine, 0) * .45)); transition: text-shadow .08s; }
     #focus.fx-glow .fl.on:not(.echo) > .w.lit { text-shadow: none; transition: filter .08s;
-      filter: drop-shadow(0 0 calc(8px + var(--beat, 0) * 8px) rgba(255, 255, 255, calc(.6 + var(--beat, 0) * .4))) drop-shadow(0 0 calc(22px + var(--beat, 0) * 26px) rgba(255, 255, 255, calc(.3 + var(--beat, 0) * .4))); }
-    #focus.fx-float .fl.on:not(.echo) > .w.lit { transform: translateY(calc(var(--w, 0%) * -.14 - var(--beat, 0) * 5px)); transition: transform .1s ease-out, text-shadow .08s; }
-    #focus.fx-pop .fl.on:not(.echo) > .w.lit { transform: translateY(calc(var(--beat, 0) * -5px)) scale(calc(1 + var(--beat, 0) * .06)); transition: color .15s, text-shadow .08s; }
-    #focus.fx-reveal .fl.on:not(.echo) > .w.lit { transform: translateY(calc(var(--beat, 0) * -4px)); transition: color .35s, transform .1s ease-out, text-shadow .08s; }
+      filter: drop-shadow(0 0 calc(8px + var(--shine, 0) * 8px) rgba(255, 255, 255, calc(.6 + var(--shine, 0) * .4))) drop-shadow(0 0 calc(22px + var(--shine, 0) * 26px) rgba(255, 255, 255, calc(.3 + var(--shine, 0) * .4))); }
+    #focus.fx-float .fl.on:not(.echo) > .w.lit { transition: transform .25s ease-out, text-shadow .08s; }
+    #focus.fx-pop .fl.on:not(.echo) > .w.lit { transition: color .15s, text-shadow .08s; }
+    #focus.fx-reveal .fl.on:not(.echo) > .w.lit { transition: color .35s, transform .5s var(--ease), text-shadow .08s; }
     #focus.fx-blur .fl.on:not(.echo) > .w.lit { transition: color .4s, filter .4s, text-shadow .08s; }
     #focus.fx-line .fl.on:not(.echo) > .w { transition: color .6s, text-shadow .08s; }
+    /* The glow behind a sung word comes from an unseen copy of the word underneath it, cut by the same
+       sweep as the word's light, so it grows across the word as it is sung instead of all at once. The
+       copy reaches --glow-pad past the word, room for the glow to fade out. When the line ends the glow
+       goes quickly: lingering around text that is already turning grey, it made the line look smeared
+       while the lyrics scroll on. */
+    #focus { --glow-pad: 48px; }
+    #focus .fl > .w { position: relative; }
+    #focus .fl.on:not(.echo) > .w.lit { text-shadow: none; }
+    #focus.fx-glow .fl.on:not(.echo) > .w.lit { filter: none; }
+    #focus .fl > .w::before { content: attr(data-text); position: absolute; inset: calc(var(--glow-pad) * -1); padding: var(--glow-pad); white-space: pre;
+      color: transparent; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .25s ease-out;
+      text-shadow: 0 0 calc(14px + var(--shine, 0) * 10px) rgba(255, 255, 255, calc(.3 + var(--shine, 0) * .45));
+      -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--glow-pad) + (100% - 2 * var(--glow-pad)) * (var(--wn, 0) * 1.22 - .22)),
+        transparent calc(var(--glow-pad) + (100% - 2 * var(--glow-pad)) * var(--wn, 0) * 1.22)),
+        linear-gradient(rgba(0, 0, 0, var(--wd, 0)), rgba(0, 0, 0, var(--wd, 0))); }
+    #focus .fl.on:not(.echo) > .w.lit::before { opacity: 1; transition: opacity .15s; }
+    #focus.fx-glow .fl > .w::before { text-shadow: 0 0 calc(8px + var(--shine, 0) * 8px) rgba(255, 255, 255, calc(.6 + var(--shine, 0) * .4)),
+      0 0 calc(22px + var(--shine, 0) * 20px) rgba(255, 255, 255, calc(.3 + var(--shine, 0) * .4)); }
+    /* Backing vocals glow the same way, a little softer, and keep it while only they are still sung. */
+    #focus .fl .bg > .w { position: relative; }
+    #focus .fl.on .bg > .w.lit { text-shadow: none; }
+    #focus .fl .bg > .w::before { content: attr(data-text); position: absolute; inset: calc(var(--glow-pad) * -1); padding: var(--glow-pad); white-space: pre;
+      color: transparent; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .25s ease-out;
+      text-shadow: 0 0 calc(10px + var(--shine, 0) * 6px) rgba(255, 255, 255, calc(.25 + var(--shine, 0) * .3));
+      -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--glow-pad) + (100% - 2 * var(--glow-pad)) * (var(--wn, 0) * 1.22 - .22)),
+        transparent calc(var(--glow-pad) + (100% - 2 * var(--glow-pad)) * var(--wn, 0) * 1.22)),
+        linear-gradient(rgba(0, 0, 0, var(--wd, 0)), rgba(0, 0, 0, var(--wd, 0))); }
+    #focus .fl.on .bg > .w.lit::before { opacity: 1; transition: opacity .15s; }
+    /* Whole line lights a line at once, so its glow does too. */
+    #focus.fx-line .fl > .w::before { -webkit-mask-image: none; }
+    /* With growing off, every line keeps its size: no text is redrawn at in-between sizes as it grows. */
+    #focus.flat .fl.on { transform: none; }
     /* A dropdown: a chip that opens a list like the right-click menu. */
     .pick { position: relative; }
     .pick > button { display: inline-flex; align-items: center; gap: 10px; padding: 5px 12px 5px 14px; border: 1px solid var(--track); border-radius: 999px; color: var(--fg); font-size: 13px;
@@ -580,6 +616,10 @@
     .picklist button.on { color: var(--fg); }
     .picklist button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; visibility: hidden; }
     .picklist button.on svg { visibility: visible; }
+    /* The name of the lyric effect E switched to, for a moment at the top of focus mode. */
+    .fxname { position: absolute; left: 50%; top: 34px; z-index: 2; padding: 6px 16px; border: 1px solid #2b2b2b; border-radius: 999px; background: rgba(0, 0, 0, .6);
+      color: #fff; font-size: 13px; pointer-events: none; opacity: 0; transform: translate(-50%, -6px); transition: opacity .25s, transform .3s var(--ease); }
+    .fxname.on { opacity: 1; transform: translate(-50%, 0); }
     .fctl { position: absolute; left: 50%; bottom: 26px; display: flex; gap: 22px; align-items: center; transform: translate(-50%, 10px);
       opacity: 0; transition: opacity .3s, transform .3s var(--ease); }
     #focus.awake .fctl { opacity: 1; transform: translate(-50%, 0); }
@@ -1392,8 +1432,112 @@
         ms, plays, months, weekdays, biggest, streak, songCount: Object.keys(songs).length, firstDay: days.length ? days[0][0] : null,
         tracks: Object.entries(songs).filter(([uri]) => stats.tracks[uri]).map(([uri, n]) => ({ ...stats.tracks[uri], n })).sort((a, b) => b.n - a.n),
         artists: Object.entries(people).map(([name, n]) => ({ name, n, uri: (stats.artists[name] || {}).uri })).sort((a, b) => b.n - a.n),
+        found: Object.entries(people).filter(([name]) => String((stats.artists[name] || {}).first || '').startsWith(year + '-'))
+          .map(([name, n]) => ({ name, n, uri: (stats.artists[name] || {}).uri })).sort((a, b) => b.n - a.n),
+        firstSince: stats.firstSince || null,
       };
     };
+
+    // A picture of the year to share: a tall card in Meloir's black and white, lit by the top song's cover.
+    const YEAR_CARD_WIDTH = 1080, YEAR_CARD_HEIGHT = 1350, YEAR_CARD_MARGIN = 88;
+    const loadPicture = url => new Promise(resolve => {
+      if (!url) { resolve(null); return; }
+      const picture = new Image();
+      // Spotify's covers allow this, so the card can still be saved with one drawn on it.
+      picture.crossOrigin = 'anonymous';
+      picture.onload = () => resolve(picture);
+      picture.onerror = () => resolve(null);
+      picture.src = url;
+    });
+    const copyYearCard = async (year, y) => {
+      const W = YEAR_CARD_WIDTH, H = YEAR_CARD_HEIGHT, X = YEAR_CARD_MARGIN;
+      const canvas = h('canvas', { width: W, height: H });
+      const g = canvas.getContext('2d');
+      const display = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
+      const write = (text, x, at, font, colour, spacing = 0) => {
+        g.font = font;
+        g.fillStyle = colour;
+        g.letterSpacing = spacing + 'px';
+        g.fillText(text, x, at);
+        g.letterSpacing = '0px';
+      };
+      const fit = (text, font, max) => {
+        g.font = font;
+        if (g.measureText(text).width <= max) return text;
+        let cut = text;
+        while (cut && g.measureText(cut + '…').width > max) cut = cut.slice(0, -1);
+        return cut.trimEnd() + '…';
+      };
+      const [first] = y.tracks;
+      const [lead] = y.artists;
+      const cover = await loadPicture(first && first.album && first.album.images && first.album.images[0] ? sized(first.album.images[0].url, 'large') : '');
+
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, W, H);
+      if (cover) {
+        g.save();
+        g.filter = 'blur(120px)';
+        g.globalAlpha = .5;
+        g.drawImage(cover, -220, -280, 1150, 1150);
+        g.restore();
+        const shade = g.createLinearGradient(0, 0, 0, H);
+        shade.addColorStop(0, 'rgba(0, 0, 0, .15)');
+        shade.addColorStop(.5, 'rgba(0, 0, 0, .7)');
+        shade.addColorStop(1, '#000');
+        g.fillStyle = shade;
+        g.fillRect(0, 0, W, H);
+      }
+      write('MY YEAR IN MUSIC', X, 150, `600 26px ${display}`, '#8c8c8c', 6);
+      write(year, X - 12, 390, `600 260px ${display}`, '#fff', -12);
+      const stat = (value, label, x) => {
+        write(value, x, 530, `600 62px ${display}`, '#fff');
+        write(label, x, 574, `500 26px ${display}`, '#8c8c8c');
+      };
+      stat(listened(Math.round(y.ms / 60000)), 'Listened', X);
+      stat(y.plays.toLocaleString('en-US'), 'Plays', 560);
+      stat(y.artists.length.toLocaleString('en-US'), 'Artists', 820);
+
+      const room = W - X * 2;
+      if (first) {
+        write('SONG OF THE YEAR', X, 700, `600 22px ${display}`, '#8c8c8c', 5);
+        const side = cover ? 250 : 0;
+        if (cover) g.drawImage(cover, X, 730, side, side);
+        const textX = X + (cover ? side + 36 : 0), textRoom = room - (textX - X);
+        const titleFont = `600 50px ${display}`, byFont = `400 30px ${display}`;
+        write(fit(first.name, titleFont, textRoom), textX, 830, titleFont, '#fff');
+        write(fit((first.artists || []).map(a => a.name).join(', '), byFont, textRoom), textX, 878, byFont, '#bdbdbd');
+        write(first.n + (first.n === 1 ? ' play' : ' plays'), textX, 960, `500 26px ${display}`, '#8c8c8c');
+      }
+      if (lead) {
+        write('ARTIST OF THE YEAR', X, 1078, `600 22px ${display}`, '#8c8c8c', 5);
+        const nameFont = `600 64px ${display}`;
+        write(fit(lead.name, nameFont, room), X, 1152, nameFont, '#fff');
+      }
+      // Meloir's mark at the bottom: the white circle with the M.
+      g.save();
+      g.translate(X, 1240);
+      g.scale(.46, .46);
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.arc(50, 50, 50, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#000';
+      g.fill(new Path2D(LOGO_M));
+      g.restore();
+      write('Meloir', X + 62, 1275, `600 30px ${display}`, '#fff');
+
+      // It goes to the clipboard, ready to paste. The page can't always reach the clipboard inside
+      // Spotify, so Meloir.exe puts it there; outside Meloir the browser's own clipboard does.
+      if (window.meloirHost) {
+        const data = canvas.toDataURL('image/png');
+        host('copyimage:' + data.slice(data.indexOf(',') + 1));
+      } else {
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      }
+      showToast('Copied. Paste it anywhere.');
+    };
+
     const openYear = year => show('year' + year, () => {
       const y = yearFor(year);
       const top = [h('p', { className: 'kicker' }, 'Your year in music'), h('h1', { className: 'yearbig' }, year)];
@@ -1402,7 +1546,14 @@
       const hoursText = value => listened(Math.round(value / 60000));
       const now = new Date();
       const counted = y.firstDay > year + '-01-01' ? 'Counted since ' + day(new Date(y.firstDay + 'T00:00')) + '.' : 'All of ' + year + '.';
-      const parts = [...top, h('p', { className: 'note' }, counted),
+      const save = h('button', { className: 'chip', onclick: async () => {
+        save.disabled = true;
+        save.textContent = 'Copying';
+        try { await copyYearCard(year, y); } catch (e) { showToast('Could not copy the picture'); }
+        save.disabled = false;
+        save.textContent = 'Copy as image';
+      } }, 'Copy as image');
+      const parts = [...top, h('div', { className: 'statstop' }, h('p', { className: 'note' }, counted), save),
         h('div', { className: 'nums four' }, number(Math.round(y.ms / 60000), 'Listened', listened), number(y.plays, 'Plays'),
           number(y.songCount, 'Songs'), number(y.artists.length, 'Artists'))];
 
@@ -1428,6 +1579,18 @@
         ...y.artists.slice(1, YEAR_TOP + 1).map((artist, n) => h('button', { className: 'bar', style: '--n: ' + n,
           onclick: () => { if (artist.uri) openArtist(idFrom(artist.uri)); } },
           h('span', {}, artist.name), h('i', { style: 'width: ' + artist.n / lead.n * 100 + '%' }), h('small', {}, String(artist.n)))));
+
+      // Artists played for the first time this year. Meloir only knows that from the day it began noting
+      // first plays, so a year that began before then says so.
+      if (y.found.length) {
+        const since = y.firstSince && y.firstSince > year + '-01-01' ? ', counted since ' + day(new Date(y.firstSince + 'T00:00')) : '';
+        const [newest] = y.found;
+        parts.push(h('h2', {}, 'New to you'),
+          h('p', { className: 'note' }, y.found.length + (y.found.length === 1 ? ' artist' : ' artists') + ' you played for the first time' + since + '.'),
+          ...y.found.slice(0, YEAR_TOP).map((artist, n) => h('button', { className: 'bar', style: '--n: ' + n,
+            onclick: () => { if (artist.uri) openArtist(idFrom(artist.uri)); } },
+            h('span', {}, artist.name), h('i', { style: 'width: ' + artist.n / newest.n * 100 + '%' }), h('small', {}, String(artist.n)))));
+      }
 
       // Month by month. Months still to come, or from before counting began, stay flat.
       const peak = Math.max(...y.months);
@@ -1708,8 +1871,8 @@
         h('h2', {}, 'Glow'),
         h('div', { className: 'set' },
           glowSwitch('Cursor', 'A soft light that follows the mouse.', 'cursorGlow', applyLook),
-          glowSwitch('Beats', 'The sung words in focus mode answer strong beats, each lyric effect in its own way.', 'beatGlow'),
-          glowSwitch('Drops', 'They flare for longer where the song gets clearly louder.', 'dropGlow')),
+          glowSwitch('Beats', 'Focus mode pulses on strong beats: the line along the bottom, and the lyrics if they follow the beat.', 'beatGlow'),
+          glowSwitch('Drops', 'It flares for longer where the song gets clearly louder.', 'dropGlow')),
 
         h('h2', {}, 'Focus mode'),
         (() => {
@@ -1770,6 +1933,10 @@
           show();
           return h('div', { className: 'set' }, h('div', { className: 'line' }, h('b', {}, 'Lyric effect'), pick), about);
         })(),
+        setting('Grow the line being sung', 'The line being sung is drawn a little bigger. Off keeps every line the same size, which can look steadier.',
+          prefSwitch('growLine', 'Grow the line being sung', applyLook)),
+        setting('Lyrics glow on the beat', 'The words already sung shine brighter on strong beats. Needs Beats or Drops under Glow.',
+          prefSwitch('beatWordGlow', 'Lyrics glow on the beat', applyLook)),
         setting('Cover tilt', 'The cover leans toward the mouse in focus mode.', prefSwitch('coverTilt', 'Cover tilt', applyLook)),
         h('div', { className: 'set' },
           h('div', { className: 'line' }, h('b', {}, 'Blur behind the cover'), blurValue),
@@ -2217,12 +2384,26 @@
     };
     const lyricsButton = iconButton('lyrics', 'Show or hide lyrics (L)', toggleLyrics);
 
+    // E goes to the next lyric effect and Shift+E back, with its name shown for a moment.
+    const effectName = h('div', { className: 'fxname', ariaLive: 'polite' });
+    let effectNameTimer = 0;
+    const cycleEffect = step => {
+      const at = Math.max(0, LYRIC_EFFECTS.findIndex(effect => effect[0] === meloir.prefs.lyricEffect));
+      const [name, label] = LYRIC_EFFECTS[(at + step + LYRIC_EFFECTS.length) % LYRIC_EFFECTS.length];
+      meloir.setPref('lyricEffect', name);
+      applyLook();
+      effectName.textContent = label;
+      effectName.classList.add('on');
+      clearTimeout(effectNameTimer);
+      effectNameTimer = setTimeout(() => effectName.classList.remove('on'), EFFECT_NAME_MS);
+    };
+
     const focus = h('div', { id: 'focus', className: 'plain', onmousemove: () => wake() },
       h('div', { className: 'stage' }, glows, focusCover, h('div', { className: 'meta' }, focusTitle, focusArtist)),
       lyricsBox,
       h('div', { className: 'fctl' }, iconButton('prev', 'Previous', () => meloir.services.player.skipToPrevious()), focusPlay,
         iconButton('next', 'Next', () => meloir.next()), lyricsButton, iconButton('close', 'Exit focus mode', () => setFocus(false))),
-      focusProgress);
+      effectName, focusProgress);
     applyLyricsShown();
 
     let focusOn = false, coverUrl = '', lyricsFor = null, lines = [], activeLine = -1, litLines = '', sleepTimer = 0;
@@ -2238,7 +2419,7 @@
       const span = end - start;
       let done = 0;
       return text.split(/(?<=\s)/).filter(Boolean).map(part => {
-        const el = h('span', { className: 'w' }, part);
+        const el = h('span', { className: 'w', 'data-text': part }, part);
         const at = start + span * done / text.length;
         done += part.length;
         return { el, at, end: start + span * done / text.length };
@@ -2266,7 +2447,7 @@
       lines = [];
       focusLyrics.style.transform = '';
       if (!data) { focusLyrics.replaceChildren(); return; }
-      const toWords = list => list.map(word => ({ el: h('span', { className: 'w' }, word.text), at: word.at, end: word.end }));
+      const toWords = list => list.map(word => ({ el: h('span', { className: 'w', 'data-text': word.text }, word.text), at: word.at, end: word.end }));
       lines = data.lines.map(line => {
         const words = line.words ? toWords(line.words) : timedWords(line.text, line.start, line.end || line.start);
         // Backing vocals sit in a smaller row under the line and light up on their own timing.
@@ -2396,7 +2577,10 @@
         if (target) {
           // New lyrics start in place. Only moving from line to line scrolls.
           if (snapLyrics) focusLyrics.style.transition = 'none';
-          focusLyrics.style.transform = `translateY(${lyricsBox.clientHeight / 2 - target.el.offsetTop - target.el.offsetHeight / 2}px)`;
+          // On a whole screen pixel: text left between two pixels looks soft and can shimmer as it moves.
+          const ratio = devicePixelRatio || 1;
+          const to = Math.round((lyricsBox.clientHeight / 2 - target.el.offsetTop - target.el.offsetHeight / 2) * ratio) / ratio;
+          focusLyrics.style.transform = `translateY(${to}px)`;
           if (snapLyrics) {
             void focusLyrics.offsetHeight;
             focusLyrics.style.transition = '';
@@ -2410,6 +2594,9 @@
           if (word.swept === swept) continue;
           word.swept = swept;
           word.el.style.setProperty('--w', swept + '%');
+          // The glow behind a word follows the same sweep. Once the word is sung it lights the glow whole.
+          word.el.style.setProperty('--wn', swept / 100);
+          word.el.style.setProperty('--wd', swept === 100 ? 1 : 0);
           word.el.classList.toggle('lit', swept > 0);
         }
       }
@@ -2727,6 +2914,8 @@
       app.style.setProperty('--backdrop', meloir.prefs.coverBackdropLevel / 100 * BACKDROP_MAX_OPACITY);
       app.classList.toggle('still', meloir.prefs.still);
       for (const [name] of LYRIC_EFFECTS) focus.classList.toggle('fx-' + name, meloir.prefs.lyricEffect === name);
+      focus.classList.toggle('flat', !meloir.prefs.growLine);
+      focus.style.setProperty('--beat-shine-on', meloir.prefs.beatWordGlow ? 1 : 0);
       if (!meloir.prefs.cursorGlow) cursorGlows.forEach(el => el.classList.remove('on'));
       if (!meloir.prefs.coverTilt) {
         stage.style.removeProperty('--tilt-x');
@@ -2785,7 +2974,14 @@
       stats.tracks[item.uri] = { n: seen.n + 1, uri: item.uri, name: item.name, duration_ms: duration, album: { uri: album.uri, name: album.name, images },
         artists: (item.artists || []).map(artist => ({ name: artist.name, uri: artist.uri })) };
       stats.plays++;
-      for (const artist of item.artists || []) stats.artists[artist.name] = { n: ((stats.artists[artist.name] || {}).n || 0) + 1, uri: artist.uri };
+      // Each artist keeps the day it was first played, from the day Meloir began noting it (firstSince).
+      // Artists known before then have no date, so they never count as new.
+      stats.firstSince = stats.firstSince || dayKey(new Date());
+      for (const artist of item.artists || []) {
+        const known = stats.artists[artist.name];
+        const first = known ? known.first : dayKey(new Date());
+        stats.artists[artist.name] = { n: ((known || {}).n || 0) + 1, uri: artist.uri, ...(first ? { first } : {}) };
+      }
       const day = today(stats);
       day.plays++;
       day.tracks[item.uri] = (day.tracks[item.uri] || 0) + 1;
@@ -2924,6 +3120,7 @@
       }
       if (e.code === 'KeyF' && !typing && !e.ctrlKey && !e.altKey) { setFocus(!focusOn); e.preventDefault(); }
       if (e.code === 'KeyL' && focusOn && !e.ctrlKey && !e.altKey) { toggleLyrics(); e.preventDefault(); }
+      if (e.code === 'KeyE' && focusOn && !typing && !e.ctrlKey && !e.altKey) { cycleEffect(e.shiftKey ? -1 : 1); e.preventDefault(); }
       if (e.code === 'KeyQ' && !typing && !focusOn && !e.ctrlKey && !e.altKey) { toggleQueue(); e.preventDefault(); }
       if (e.code === 'Escape') {
         setTitleMenu(false);
